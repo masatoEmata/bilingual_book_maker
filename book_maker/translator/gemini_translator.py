@@ -388,7 +388,7 @@ class Gemini(Base):
             raise
 
     def _batch_translate(self, text_list: list[str], batch_size: int) -> list[str]:
-        """Attempt batch translation with retries and fallback."""
+        """Attempt batch translation with retries."""
         # Check if fatal error was already detected during batch attempt
         if self._fatal_error_detected:
             return [self.TRANSLATION_ERROR_MARKER] * batch_size
@@ -422,32 +422,12 @@ class Gemini(Base):
             print(f"Batch translation aborted: fatal error detected.")
             return [self.TRANSLATION_ERROR_MARKER] * batch_size
 
-        if result:
-            # Re-insert translations at their original positions; empty paragraphs
-            # keep their original (untranslated) content.
-            merged = list(text_list)
-            for idx, value in zip(non_empty_indices, result):
-                merged[idx] = value
-            return merged
-
-        # Fallback to one-by-one translation (only for non-fatal errors)
-        print(
-            f"Batch translation failed after all retry attempts. "
-            f"Falling back to one-by-one translation."
-        )
-
-        # Always return the expected number of items
-        translations = []
-        for text in text_list:
-            t = self.translate(str(text).strip())
-            if self._fatal_error_detected:
-                # Complete remaining items with error markers
-                remaining = len(text_list) - len(translations)
-                translations.extend([self.TRANSLATION_ERROR_MARKER] * remaining)
-                break
-            translations.append(t if t else self.TRANSLATION_ERROR_MARKER)
-
-        return translations
+        # Re-insert translations at their original positions; empty paragraphs
+        # keep their original (untranslated) content.
+        merged = list(text_list)
+        for idx, value in zip(non_empty_indices, result):
+            merged[idx] = value
+        return merged
 
     def _parse_batch_response(
         self, response_text: str, expected_count: int
