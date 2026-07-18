@@ -403,7 +403,15 @@ class Gemini(Base):
                 f"field containing exactly {batch_size} translated texts in order."
             )
 
-        result = self._batch_translate_with_retry(prompt, batch_size)
+        try:
+            result = self._batch_translate_with_retry(prompt, batch_size)
+        except ValueError:
+            # Recoverable failure: every retry got a malformed/short response
+            # (reraise=True re-throws the original ValueError once retries are
+            # exhausted). Catch this specific case so the run degrades to
+            # one-by-one translation below instead of aborting the whole book.
+            # Non-ValueError exceptions still propagate, so real bugs surface.
+            result = None
 
         # Check again after retry attempt (error may have been detected during retries)
         if self._fatal_error_detected:
